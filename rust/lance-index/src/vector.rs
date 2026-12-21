@@ -31,6 +31,7 @@ pub mod bq;
 #[doc(hidden)]
 pub mod canonical;
 pub mod distributed;
+pub mod e8q;
 pub(crate) mod exact_buffers;
 pub mod flat;
 pub mod graph;

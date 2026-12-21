@@ -151,6 +151,12 @@ pub fn vector_index_details(
                     sq.sample_rate.to_string(),
                 );
             }
+            StageParams::E8(q) => {
+                runtime_hints.insert(
+                    "experimental.e8q".into(),
+                    serde_json::to_string(q).expect("serializable E8Q metadata"),
+                );
+            }
             StageParams::RQ(rq) => {
                 compression = Some(Compression::Rq(rq.into()));
             }
@@ -236,7 +242,7 @@ pub fn apply_runtime_hints(hints: &HashMap<String, String>, params: &mut VectorI
                     sq.sample_rate = v;
                 }
             }
-            StageParams::RQ(_) => {}
+            StageParams::E8(_) | StageParams::RQ(_) => {}
         }
     }
 }
@@ -271,6 +277,12 @@ pub fn vector_params_from_details(details: &prost_types::Any) -> Option<VectorIn
     });
 
     let mut params = match (hnsw, d.compression) {
+        (None, _) if d.runtime_hints.contains_key("experimental.e8q") => {
+            VectorIndexParams::ivf_e8q(
+                ivf,
+                serde_json::from_str(d.runtime_hints.get("experimental.e8q")?).ok()?,
+            )
+        }
         (None, Some(Compression::Pq(pq))) => VectorIndexParams::with_ivf_pq_params(
             metric,
             ivf,
@@ -461,6 +473,9 @@ pub fn derive_vector_index_type(details: &prost_types::Any) -> String {
 }
 
 pub(in crate::index) fn decoded_vector_index_type(d: &VectorIndexDetails) -> String {
+    if d.runtime_hints.contains_key("experimental.e8q") {
+        return "IVF_E8Q".into();
+    }
     let mut index_type = "IVF_".to_string();
     if d.hnsw_index_config.is_some() {
         index_type.push_str("HNSW_");

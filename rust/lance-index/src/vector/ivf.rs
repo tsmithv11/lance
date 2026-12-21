@@ -104,6 +104,30 @@ pub fn new_ivf_transformer_with_pre_transform(
             pq,
             range,
         )),
+        Quantizer::E8(q) => {
+            let mut ivf = IvfTransformer::new_partition_transformer(
+                centroids.clone(),
+                metric_type,
+                vector_column,
+            );
+            if let Some(range) = range {
+                ivf.transforms
+                    .push(Arc::new(transform::PartitionFilter::new(
+                        PART_ID_COLUMN,
+                        range,
+                    )));
+            }
+            ivf.transforms.push(Arc::new(ResidualTransform::new(
+                centroids,
+                PART_ID_COLUMN,
+                vector_column,
+            )));
+            ivf.transforms.push(Arc::new(super::e8q::E8Transform(
+                q,
+                vector_column.to_owned(),
+            )));
+            Ok(ivf)
+        }
         Quantizer::Scalar(sq) => Ok(IvfTransformer::with_sq(
             centroids,
             metric_type,

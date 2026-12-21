@@ -531,6 +531,7 @@ fn vector_index_dimension(index: &dyn VectorIndex) -> usize {
         Quantizer::Flat(quantizer) => quantizer.metadata(None).dim,
         Quantizer::FlatBin(quantizer) => quantizer.metadata(None).dim,
         Quantizer::Product(quantizer) => quantizer.dimension,
+        Quantizer::E8(q) => q.dim,
         Quantizer::Scalar(quantizer) => quantizer.metadata(None).dim,
         Quantizer::Rabit(quantizer) => quantizer.metadata(None).rotated_dim(),
     }
@@ -1013,6 +1014,11 @@ pub(crate) async fn optimize_vector_indices_v2(
 
     let (_, element_type) = get_vector_type(dataset.schema(), vector_column)?;
     let summary = match index_type {
+        (_, QuantizationType::E8) => {
+            return Err(Error::not_supported(
+                "IVF_E8Q supports fresh flat builds and search only",
+            ));
+        }
         // IVF_FLAT
         (SubIndexType::Flat, QuantizationType::Flat) => {
             if element_type == DataType::UInt8 {
@@ -2415,6 +2421,9 @@ pub(crate) async fn remap_index_file_v3(
     let index_dir = dataset.indices_dir().join(new_uuid.to_string());
     let (_, element_type) = get_vector_type(dataset.schema(), &column)?;
     match index.sub_index_type() {
+        (_, QuantizationType::E8) => Err(Error::not_supported(
+            "IVF_E8Q supports fresh flat builds and search only",
+        )),
         (SubIndexType::Flat, QuantizationType::Flat) => match element_type {
             DataType::Float16 | DataType::Float32 | DataType::Float64 => {
                 remap_boxed(
@@ -3106,7 +3115,7 @@ async fn write_root_vector_index_from_auxiliary(
     let is_hnsw = idx_meta.index_type.starts_with("IVF_HNSW");
     let is_flat_based = matches!(
         idx_meta.index_type.as_str(),
-        "IVF_FLAT" | "IVF_PQ" | "IVF_SQ" | "IVF_RQ"
+        "IVF_E8Q" | "IVF_FLAT" | "IVF_PQ" | "IVF_SQ" | "IVF_RQ"
     );
 
     if is_hnsw {

@@ -2164,6 +2164,23 @@ impl Dataset {
                             Ok(wrap_ivf(ivf))
                         }
 
+                        "IVF_E8Q" => {
+                            let ivf = IVFIndex::<FlatIndex, lance_index::vector::e8q::E8Quantizer>::try_new_with_readers(
+                                object_store.clone(),
+                                index_dir,
+                                uuid.to_owned(),
+                                remapping,
+                                self.table_state.metadata_cache.as_ref(),
+                                index_cache,
+                                scheduler.clone(),
+                                index_reader,
+                                storage_reader,
+                                open_context,
+                            )
+                            .await?;
+                            Ok(wrap_ivf(ivf))
+                        }
+
                         "IVF_SQ" => {
                             let ivf = IVFIndex::<FlatIndex, ScalarQuantizer>::try_new_with_readers(
                                 object_store.clone(),

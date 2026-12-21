@@ -1498,6 +1498,15 @@ impl CacheCodecImpl for IvfStateEntryBox {
                 sub_index_type,
                 quantization_type,
             ),
+            QuantizationType::E8 => make_entry::<lance_index::vector::e8q::E8Quantizer>(
+                header,
+                ivf,
+                aux_ivf,
+                extra_bytes,
+                distance_type,
+                sub_index_type,
+                quantization_type,
+            ),
             QuantizationType::Scalar => make_entry::<ScalarQuantizer>(
                 header,
                 ivf,
@@ -1805,6 +1814,7 @@ impl<S: IvfSubIndex + 'static, Q: Quantization + 'static> CacheKey for IVFPartit
             QuantizationType::Flat => 0,
             QuantizationType::FlatBin => 1,
             QuantizationType::Product => 2,
+            QuantizationType::E8 => 8,
             QuantizationType::Scalar => 3,
             QuantizationType::Rabit => 4,
         });
@@ -3734,6 +3744,7 @@ impl<S: IvfSubIndex + 'static, Q: Quantization + 'static> Index for IVFIndex<S, 
             (SubIndexType::Flat, QuantizationType::Flat)
             | (SubIndexType::Flat, QuantizationType::FlatBin) => IndexType::IvfFlat,
             (SubIndexType::Flat, QuantizationType::Product) => IndexType::IvfPq,
+            (_, QuantizationType::E8) => IndexType::IvfE8Q,
             (SubIndexType::Flat, QuantizationType::Scalar) => IndexType::IvfSq,
             (SubIndexType::Flat, QuantizationType::Rabit) => IndexType::IvfRq,
             (SubIndexType::Hnsw, QuantizationType::Product) => IndexType::IvfHnswPq,

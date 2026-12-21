@@ -579,6 +579,7 @@ fn execute_segment<'a>(
             (
                 IndexType::Vector
                 | IndexType::IvfPq
+                | IndexType::IvfE8Q
                 | IndexType::IvfSq
                 | IndexType::IvfFlat
                 | IndexType::IvfRq
@@ -1400,6 +1401,7 @@ fn is_builtin_vector_index(index_type: IndexType, params: &dyn IndexParams) -> b
             index_type,
             IndexType::Vector
                 | IndexType::IvfPq
+                | IndexType::IvfE8Q
                 | IndexType::IvfSq
                 | IndexType::IvfFlat
                 | IndexType::IvfRq
