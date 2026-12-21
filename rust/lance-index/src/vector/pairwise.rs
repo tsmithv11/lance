@@ -150,6 +150,9 @@ impl PairwiseScorer {
                 Self::Flat(FlatPairScorer::new(quantizer.column(), source, metric)?)
             }
             Quantizer::Product(pq) => Self::Product(PQPairScorer::new(pq, &centroid, metric)?),
+            Quantizer::E8(_) => {
+                return Err(lance_core::Error::not_supported("E8Q pairwise scoring"));
+            }
             Quantizer::Scalar(sq) => Self::Scalar(SQPairScorer::new(sq, metric)?),
             Quantizer::Rabit(rq) => Self::Rabit(RQPairScorer::new(rq, centroid, metric)?),
         })

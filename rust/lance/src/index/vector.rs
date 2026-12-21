@@ -605,6 +605,7 @@ pub enum StageParams {
     Ivf(IvfBuildParams),
     Hnsw(HnswBuildParams),
     PQ(PQBuildParams),
+    E8(lance_index::vector::e8q::E8Quantizer),
     SQ(SQBuildParams),
     RQ(RQBuildParams),
 }
@@ -757,6 +758,17 @@ impl VectorIndexParams {
         Self {
             stages,
             metric_type,
+            version: IndexFileVersion::V3,
+            skip_transpose: false,
+            runtime_hints: HashMap::new(),
+        }
+    }
+
+    /// Experimental float32 L2 index. See src/bin/droid_ivf.rs for a shared rotation.
+    pub fn ivf_e8q(ivf: IvfBuildParams, codec: lance_index::vector::e8q::E8Quantizer) -> Self {
+        Self {
+            stages: vec![StageParams::Ivf(ivf), StageParams::E8(codec)],
+            metric_type: MetricType::L2,
             version: IndexFileVersion::V3,
             skip_transpose: false,
             runtime_hints: HashMap::new(),
@@ -919,6 +931,7 @@ impl VectorIndexParams {
             (0, _, _) => IndexType::Vector,
             (1, _, Some(StageParams::Ivf(_))) => IndexType::IvfFlat,
             (2, _, Some(StageParams::PQ(_))) => IndexType::IvfPq,
+            (2, _, Some(StageParams::E8(_))) => IndexType::IvfE8Q,
             (2, _, Some(StageParams::SQ(_))) => IndexType::IvfSq,
             (2, _, Some(StageParams::RQ(_))) => IndexType::IvfRq,
             (2, _, Some(StageParams::Hnsw(_))) => IndexType::IvfHnswFlat,
@@ -2051,6 +2064,48 @@ async fn build_vector_index_impl(
                 }
             }
         }
+        IndexType::IvfE8Q => {
+            let StageParams::E8(e8_params) = &stages[1] else {
+                return Err(Error::index(format!(
+                    "Build Vector Index: invalid stages: {:?}",
+                    stages
+                )));
+            };
+
+            let summary = build_ivf_index(
+                &BuildOptions::<FlatIndex, lance_index::vector::e8q::E8Quantizer> {
+                    fragment_filter: fragment_ids.map(Dataset::normalize_fragment_ids),
+                    progress: progress.clone(),
+                    merge_write_pipeline_depth,
+                    ..BuildOptions::new(
+                        dataset.clone(),
+                        column.to_owned(),
+                        dataset.indices_dir().clone().join(uuid.to_string()),
+                        params.metric_type,
+                        Some(shuffler),
+                        Some(ivf_params),
+                        Some(e8_params),
+                        (),
+                        frag_reuse_index,
+                    )
+                },
+                &mut BuildInput {
+                    update: None,
+                    ivf: None,
+                    quantizer: None,
+                    vectors: if train_only {
+                        VectorInput::Prepared(Arc::new(
+                            lance_index::vector::v3::shuffler::EmptyReader,
+                        ))
+                    } else {
+                        VectorInput::Dataset
+                    },
+                },
+                Vec::new(),
+            )
+            .await?;
+            Ok(summary)
+        }
         IndexType::IvfSq => {
             let StageParams::SQ(sq_params) = &stages[1] else {
                 return Err(Error::index(format!(
@@ -2455,6 +2510,11 @@ pub(crate) async fn build_vector_index_incremental(
     let (sub_index_type, quantization_type) = existing_index.sub_index_type();
 
     match (sub_index_type, quantization_type) {
+        (SubIndexType::Flat, QuantizationType::E8) => {
+            return Err(Error::not_supported(
+                "IVF_E8Q supports fresh flat builds and search only",
+            ));
+        }
         // IVF_FLAT
         (SubIndexType::Flat, QuantizationType::Flat) => {
             let summary = build_ivf_index(
@@ -2606,6 +2666,11 @@ pub(crate) async fn build_vector_index_incremental(
             };
 
             match quantization_type {
+                QuantizationType::E8 => {
+                    return Err(Error::not_supported(
+                        "IVF_E8Q supports fresh flat builds and search only",
+                    ));
+                }
                 QuantizationType::Flat => {
                     let summary = build_ivf_index(
                         &BuildOptions::<HNSW, FlatQuantizer> {
@@ -3121,6 +3186,11 @@ pub async fn initialize_vector_index(
     let ivf_params = derive_ivf_params(ivf_model);
 
     let params = match (sub_index_type, quantization_type) {
+        (SubIndexType::Flat, QuantizationType::E8) => {
+            return Err(Error::not_supported(
+                "IVF_E8Q supports fresh flat builds and search only",
+            ));
+        }
         (SubIndexType::Flat, QuantizationType::Flat)
         | (SubIndexType::Flat, QuantizationType::FlatBin) => {
             VectorIndexParams::with_ivf_flat_params(metric_type, ivf_params)
@@ -3143,6 +3213,11 @@ pub async fn initialize_vector_index(
         (SubIndexType::Hnsw, quantization_type) => {
             let hnsw_params = derive_hnsw_params(source_vector_index.as_ref());
             match quantization_type {
+                QuantizationType::E8 => {
+                    return Err(Error::not_supported(
+                        "IVF_E8Q supports fresh flat builds and search only",
+                    ));
+                }
                 QuantizationType::Flat | QuantizationType::FlatBin => {
                     VectorIndexParams::ivf_hnsw(metric_type, ivf_params, hnsw_params)
                 }
@@ -3362,6 +3437,7 @@ fn vector_index_type(index: &dyn VectorIndex) -> IndexType {
             IndexType::IvfFlat
         }
         (SubIndexType::Flat, QuantizationType::Product) => IndexType::IvfPq,
+        (_, QuantizationType::E8) => IndexType::IvfE8Q,
         (SubIndexType::Flat, QuantizationType::Scalar) => IndexType::IvfSq,
         (SubIndexType::Flat, QuantizationType::Rabit) => IndexType::IvfRq,
         (SubIndexType::Hnsw, QuantizationType::Flat | QuantizationType::FlatBin) => {
@@ -3401,6 +3477,7 @@ pub(crate) fn fresh_vector_segment_params(
     let metric_type = index.metric_type();
     let quantizer = index.quantizer();
     Ok(match index.sub_index_type() {
+        (_, QuantizationType::E8) => return Err(Error::not_supported("E8Q segment rebuild")),
         (SubIndexType::Flat, QuantizationType::Flat | QuantizationType::FlatBin) => {
             VectorIndexParams::with_ivf_flat_params(metric_type, ivf_params)
         }

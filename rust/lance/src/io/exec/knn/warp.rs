@@ -913,6 +913,7 @@ fn cosine_similarity_conversion(index: &dyn VectorIndex, uuid: Uuid) -> Result<f
         )));
     }
     match quantization {
+        QuantizationType::E8 => Err(Error::not_supported("E8Q WARP")),
         QuantizationType::Flat => Ok(|distance| 1.0 - distance),
         QuantizationType::Product | QuantizationType::Scalar | QuantizationType::Rabit => {
             Ok(|distance| 1.0 - distance / 2.0)

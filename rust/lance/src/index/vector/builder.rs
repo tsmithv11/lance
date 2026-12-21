@@ -1911,7 +1911,10 @@ fn should_colocate_partition_pages(
     // Strictly scoped to flat-subindex IVF_PQ, IVF_RQ, IVF_SQ, and IVF_FLAT;
     // HNSW variants (IVF_HNSW_PQ, IVF_HNSW_RQ, IVF_HNSW_SQ, IVF_HNSW_FLAT)
     // stay excluded even under env override.
-    if !matches!(index_type, "IVF_PQ" | "IVF_RQ" | "IVF_SQ" | "IVF_FLAT") {
+    if !matches!(
+        index_type,
+        "IVF_E8Q" | "IVF_PQ" | "IVF_RQ" | "IVF_SQ" | "IVF_FLAT"
+    ) {
         return false;
     }
     match std::env::var("LANCE_IVF_COLOCATE_PARTITION_PAGES") {

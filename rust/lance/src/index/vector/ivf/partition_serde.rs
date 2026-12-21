@@ -53,6 +53,7 @@ pub fn partition_entry_codec<S: IvfSubIndex + 'static, Q: Quantization + 'static
         QuantizationType::Product => Some(codec_for::<S, Q, ProductQuantizer>()),
         QuantizationType::Flat => Some(codec_for::<S, Q, FlatQuantizer>()),
         QuantizationType::FlatBin => Some(codec_for::<S, Q, FlatBinQuantizer>()),
+        QuantizationType::E8 => None,
         QuantizationType::Scalar => Some(codec_for::<S, Q, ScalarQuantizer>()),
         QuantizationType::Rabit => Some(codec_for::<S, Q, RabitQuantizer>()),
     }

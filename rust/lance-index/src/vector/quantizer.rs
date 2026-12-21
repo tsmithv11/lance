@@ -21,6 +21,7 @@ use lance_linalg::distance::DistanceType;
 use lance_table::format::SelfDescribingFileReader;
 use serde::{Deserialize, Serialize};
 
+use super::e8q::E8Quantizer;
 use super::flat::index::{FlatBinQuantizer, FlatQuantizer};
 use super::pq::ProductQuantizer;
 use super::{ivf::storage::IvfModel, sq::ScalarQuantizer, storage::VectorStore};
@@ -86,6 +87,7 @@ pub enum QuantizationType {
     Flat,
     FlatBin,
     Product,
+    E8,
     Scalar,
     Rabit,
 }
@@ -98,6 +100,7 @@ impl FromStr for QuantizationType {
             "FLAT" => Ok(Self::Flat),
             "FLATBIN" => Ok(Self::FlatBin),
             "PQ" => Ok(Self::Product),
+            "E8Q" => Ok(Self::E8),
             "SQ" => Ok(Self::Scalar),
             // `Display` writes "RQ"; "RABIT" is accepted for headers written
             // before this variant round-tripped.
@@ -113,6 +116,7 @@ impl std::fmt::Display for QuantizationType {
             Self::Flat => write!(f, "FLAT"),
             Self::FlatBin => write!(f, "FLATBIN"),
             Self::Product => write!(f, "PQ"),
+            Self::E8 => write!(f, "E8Q"),
             Self::Scalar => write!(f, "SQ"),
             Self::Rabit => write!(f, "RQ"),
         }
@@ -171,6 +175,7 @@ pub enum Quantizer {
     Flat(FlatQuantizer),
     FlatBin(FlatBinQuantizer),
     Product(ProductQuantizer),
+    E8(E8Quantizer),
     Scalar(ScalarQuantizer),
     Rabit(RabitQuantizer),
 }
@@ -181,6 +186,7 @@ impl Quantizer {
             Self::Flat(fq) => fq.code_dim(),
             Self::FlatBin(fq) => fq.code_dim(),
             Self::Product(pq) => pq.code_dim(),
+            Self::E8(sq) => sq.code_dim(),
             Self::Scalar(sq) => sq.code_dim(),
             Self::Rabit(rq) => rq.code_dim(),
         }
@@ -191,6 +197,7 @@ impl Quantizer {
             Self::Flat(fq) => fq.column(),
             Self::FlatBin(fq) => fq.column(),
             Self::Product(pq) => pq.column(),
+            Self::E8(sq) => sq.column(),
             Self::Scalar(sq) => sq.column(),
             Self::Rabit(rq) => rq.column(),
         }
@@ -201,6 +208,7 @@ impl Quantizer {
             Self::Flat(_) => FlatQuantizer::metadata_key(),
             Self::FlatBin(_) => FlatBinQuantizer::metadata_key(),
             Self::Product(_) => ProductQuantizer::metadata_key(),
+            Self::E8(_) => E8Quantizer::metadata_key(),
             Self::Scalar(_) => ScalarQuantizer::metadata_key(),
             Self::Rabit(_) => RabitQuantizer::metadata_key(),
         }
@@ -211,6 +219,7 @@ impl Quantizer {
             Self::Flat(_) => QuantizationType::Flat,
             Self::FlatBin(_) => QuantizationType::FlatBin,
             Self::Product(_) => QuantizationType::Product,
+            Self::E8(_) => QuantizationType::E8,
             Self::Scalar(_) => QuantizationType::Scalar,
             Self::Rabit(_) => QuantizationType::Rabit,
         }
@@ -221,6 +230,7 @@ impl Quantizer {
             Self::Flat(fq) => serde_json::to_value(fq.metadata(args))?,
             Self::FlatBin(fq) => serde_json::to_value(fq.metadata(args))?,
             Self::Product(pq) => serde_json::to_value(pq.metadata(args))?,
+            Self::E8(sq) => serde_json::to_value(sq.metadata(args))?,
             Self::Scalar(sq) => serde_json::to_value(sq.metadata(args))?,
             Self::Rabit(rq) => serde_json::to_value(rq.metadata(args))?,
         };

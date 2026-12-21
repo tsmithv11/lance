@@ -104,6 +104,7 @@ pub enum IndexType {
     /// Flat vector index.
     Vector = 100, // Legacy vector index, alias to IvfPq
     IvfFlat = 101,
+    IvfE8Q = 180,
     IvfSq = 102,
     IvfPq = 103,
     IvfHnswSq = 104,
@@ -130,6 +131,7 @@ impl std::fmt::Display for IndexType {
             Self::MinHashLsh => write!(f, "MinHashLsh"),
             Self::Vector | Self::IvfPq => write!(f, "IVF_PQ"),
             Self::IvfFlat => write!(f, "IVF_FLAT"),
+            Self::IvfE8Q => write!(f, "IVF_E8Q"),
             Self::IvfSq => write!(f, "IVF_SQ"),
             Self::IvfHnswSq => write!(f, "IVF_HNSW_SQ"),
             Self::IvfHnswPq => write!(f, "IVF_HNSW_PQ"),
@@ -160,6 +162,7 @@ impl TryFrom<i32> for IndexType {
             v if v == Self::MinHashLsh as i32 => Ok(Self::MinHashLsh),
             v if v == Self::Vector as i32 => Ok(Self::Vector),
             v if v == Self::IvfFlat as i32 => Ok(Self::IvfFlat),
+            v if v == Self::IvfE8Q as i32 => Ok(Self::IvfE8Q),
             v if v == Self::IvfSq as i32 => Ok(Self::IvfSq),
             v if v == Self::IvfPq as i32 => Ok(Self::IvfPq),
             v if v == Self::IvfHnswSq as i32 => Ok(Self::IvfHnswSq),
@@ -191,6 +194,7 @@ impl TryFrom<&str> for IndexType {
             "MinHashLsh" | "MINHASHLSH" | "MINHASH_LSH" => Ok(Self::MinHashLsh),
             "Vector" | "VECTOR" => Ok(Self::Vector),
             "IVF_FLAT" => Ok(Self::IvfFlat),
+            "IVF_E8Q" => Ok(Self::IvfE8Q),
             "IVF_SQ" => Ok(Self::IvfSq),
             "IVF_PQ" => Ok(Self::IvfPq),
             "IVF_RQ" => Ok(Self::IvfRq),
@@ -235,6 +239,7 @@ impl IndexType {
                 | Self::IvfHnswPq
                 | Self::IvfHnswFlat
                 | Self::IvfFlat
+                | Self::IvfE8Q
                 | Self::IvfSq
                 | Self::IvfRq
                 | Self::IvfHnswRq
@@ -279,6 +284,7 @@ impl IndexType {
             // stable row ids still stamps.
             Self::Vector
             | Self::IvfFlat
+            | Self::IvfE8Q
             | Self::IvfSq
             | Self::IvfPq
             | Self::IvfHnswSq
@@ -305,6 +311,7 @@ impl IndexType {
             Self::IvfRq => 2,
             Self::Vector
             | Self::IvfFlat
+            | Self::IvfE8Q
             | Self::IvfSq
             | Self::IvfPq
             | Self::IvfHnswSq
@@ -324,6 +331,7 @@ impl IndexType {
         match self {
             Self::Vector => 8192,
             Self::IvfFlat => 4096,
+            Self::IvfE8Q => 4096,
             Self::IvfSq => 8192,
             Self::IvfPq => 8192,
             Self::IvfRq => 4096,
@@ -340,6 +348,7 @@ impl IndexType {
         [
             Self::Vector,
             Self::IvfFlat,
+            Self::IvfE8Q,
             Self::IvfSq,
             Self::IvfPq,
             Self::IvfHnswSq,
@@ -371,6 +380,7 @@ impl IndexType {
             Self::MemWal => url.ends_with("MemWalIndexDetails"),
             Self::Vector
             | Self::IvfFlat
+            | Self::IvfE8Q
             | Self::IvfSq
             | Self::IvfPq
             | Self::IvfHnswSq
